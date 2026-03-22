@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>廠務助理 - 定位打卡</title>
+    <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+    <style>
+        body { font-family: -apple-system, sans-serif; text-align: center; padding: 50px 20px; background-color: #f8f9fa; }
+        .loader { border: 5px solid #f3f3f3; border-top: 5px solid #28a745; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 20px auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        #status { font-size: 18px; color: #333; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="loader"></div>
+    <p id="status">正在取得您的真實 GPS 定位...</p>
+
+    <script>
+        async function startCheckIn() {
+            try {
+                // 1. 初始化 LIFF (請將下方更換為您的 LIFF ID)
+                await liff.init({ liffId: "在此填入您的_LIFF_ID" });
+
+                if (!liff.isLoggedIn()) {
+                    liff.login();
+                    return;
+                }
+
+                // 2. 呼叫硬體 GPS (強制精準度)
+                navigator.geolocation.getCurrentPosition(async (pos) => {
+                    const lat = pos.coords.latitude;
+                    const lon = pos.coords.longitude;
+
+                    // 3. 發送防弊標籤訊息給 n8n
+                    await liff.sendMessages([
+                        {
+                            type: 'location',
+                            title: 'LIFF 認證打卡',
+                            address: 'Verified_by_LIFF', // 這就是 n8n 判斷是否為手動搜尋的關鍵標籤
+                            latitude: lat,
+                            longitude: lon
+                        }
+                    ]);
+
+                    document.getElementById('status').innerText = "✅ 定位已送出，正在存檔...";
+                    setTimeout(() => liff.closeWindow(), 1500);
+
+                }, (err) => {
+                    document.getElementById('status').innerHTML = "❌ 定位失敗<br>請確認手機已開啟 GPS 並授權瀏覽器讀取權限。";
+                }, { enableHighAccuracy: true, timeout: 10000 });
+
+            } catch (error) {
+                console.error(error);
+                document.getElementById('status').innerText = "系統初始化失敗，請稍後再試。";
+            }
+        }
+        window.onload = startCheckIn;
+    </script>
+</body>
+</html>
